@@ -1,0 +1,35 @@
+Package: AlgaeBaseR
+Type: Package
+Title: Query the AlgaeBase API and Correct Phytoplankton Names
+Version: 0.2.0
+Authors@R:
+    person("Nicolas", "(NicoSchiff)", role = c("aut", "cre"),
+           email = "47921664+NicoSchiff@users.noreply.github.com")
+Description: Functions to retrieve species and genus records from the
+    AlgaeBase API (by name, ID or creator), find AlgaeBase identifiers,
+    download reference lists (Nordic Microalgae checklist, Dyntaxa, the
+    IOC-UNESCO list of harmful microalgae) and correct misspelled scientific
+    names against Dyntaxa, Nordic Microalgae and WoRMS.
+License: MIT + file LICENSE
+URL: https://github.com/NicoSchiff/AlgaeBaseR
+BugReports: https://github.com/NicoSchiff/AlgaeBaseR/issues
+Depends:
+    R (>= 4.1.0)
+Imports:
+    curl,
+    dplyr (>= 1.1.0),
+    httr2 (>= 1.0.0),
+    purrr,
+    rgbif,
+    rlang,
+    stringdist,
+    tibble,
+    stats,
+    utils
+Suggests:
+    testthat (>= 3.0.0),
+    worrms
+Config/testthat/edition: 3
+Encoding: UTF-8
+Roxygen: list(markdown = TRUE)
+RoxygenNote: 7.3.1
