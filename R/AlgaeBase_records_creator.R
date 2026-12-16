@@ -7,8 +7,9 @@
 #'   (e.g. `"M.D. Guiry"`).
 #' @param api_key AlgaeBase API key. Defaults to the environment variable
 #'   `ALGAEBASE_API_KEY`.
-#' @param offset Pagination offset passed to the API (default 0).
-#' @param count Maximum number of records returned per creator (default 100000).
+#' @param offset Index of the first record returned (default 0).
+#' @param count Maximum number of records returned per creator (default `Inf`,
+#'   i.e. all). Pages of 50 records are requested until this number is reached.
 #'
 #' @return A tibble of species records, with a `creator.query` column holding
 #'   the input. Empty if nothing was found.
@@ -21,14 +22,13 @@
 AlgaeBase_records_creator <- function(creator,
                                       api_key = Sys.getenv("ALGAEBASE_API_KEY"),
                                       offset = 0,
-                                      count = 100000) {
+                                      count = Inf) {
   api_key <- ab_api_key(api_key)
   ab_check_input(creator, "creator")
 
   rows <- lapply(as.character(creator), function(who) {
-    # I() keeps the "[bw]" operator unescaped, as the API expects it.
-    query <- list(creator = I(paste0("[bw]", curl::curl_escape(who))), offset = offset, count = count)
-    recs <- ab_search("species", api_key, query)
+    recs <- ab_search("species", api_key, list(creator = paste0("[bw]", who)),
+                      offset = offset, count = count)
     if (is.null(recs)) {
       message("No AlgaeBase record for creator: ", who)
       return(NULL)

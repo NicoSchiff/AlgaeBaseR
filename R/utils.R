@@ -72,14 +72,92 @@ ab_request <- function(path, api_key, query = list()) {
   httr2::resp_body_json(resp, simplifyVector = TRUE)
 }
 
-#' Fetch a search endpoint and return its `result` as a character tibble
+#' Number of records requested per page (the API caps it at 50)
+#' @noRd
+ab_page_size <- function() {
+  getOption("AlgaeBaseR.page_size", 50)
+}
+
+#' Format one query value for the API
+#'
+#' - `"[op]value"` keeps the operator unescaped and escapes the value
+#'   (e.g. `"[cn]Guiry"`, `"[in]a,b"`, `"[rn]1900,1950"`);
+#' - a vector of several values becomes `"[in]a,b,c"`;
+#' - logicals become `"true"` / `"false"`;
+#' - any other value is escaped by httr2.
+#' @noRd
+ab_query_value <- function(x) {
+  if (inherits(x, "AsIs")) return(x)
+  if (is.logical(x)) x <- tolower(as.character(x))
+  x <- as.character(x)
+  if (length(x) == 0 || all(is.na(x))) {
+    stop("Query values cannot be empty or NA.", call. = FALSE)
+  }
+  esc_list <- function(v) paste(vapply(v, curl::curl_escape, character(1)), collapse = ",")
+  if (length(x) > 1) return(I(paste0("[in]", esc_list(x))))
+
+  m <- regmatches(x, regexec("^\\[([A-Za-z]{2})\\](.*)$", x))[[1]]
+  if (length(m) == 0) return(x)
+  op <- tolower(m[2])
+  if (!op %in% ab_operators) {
+    stop("Unknown AlgaeBase operator [", m[2], "]. Use one of: ",
+         paste0("[", ab_operators, "]", collapse = " "), call. = FALSE)
+  }
+  value <- if (op %in% c("in", "ni", "rn")) esc_list(trimws(strsplit(m[3], ",")[[1]])) else curl::curl_escape(m[3])
+  I(paste0("[", op, "]", value))
+}
+
+ab_operators <- c("cn", "nc", "bw", "ew", "eq", "ne", "lt", "gt", "le", "ge", "rn", "in", "ni")
+
+#' Format a whole query: drop the deprecated `dwc:`/`dcterms:` prefixes and
+#' format each value
+#' @noRd
+ab_format_query <- function(query) {
+  if (length(query) == 0) return(list())
+  if (is.null(names(query)) || any(!nzchar(names(query)))) {
+    stop("Every search criterion must be named, e.g. `genus = \"Chaetoceros\"`.", call. = FALSE)
+  }
+  names(query) <- sub("^(dwc|dcterms):", "", names(query))
+  lapply(query, ab_query_value)
+}
+
+#' Fetch a search endpoint, following the pages, as a character tibble
+#'
+#' The API returns at most 50 records per request, so this function keeps
+#' asking for the next page until `count` records were read or none are left.
+#'
+#' @param offset Index of the first record to return.
+#' @param count Maximum number of records to return (`Inf` = all).
 #' @return A tibble, or `NULL` when nothing was found.
 #' @noRd
-ab_search <- function(path, api_key, query = list()) {
-  body <- ab_request(path, api_key, query)
-  recs <- body$result
-  if (is.null(recs) || NROW(recs) == 0) return(NULL)
-  ab_clean_cols(ab_as_chr_tibble(recs))
+ab_search <- function(path, api_key, query = list(), offset = 0, count = Inf) {
+  query <- ab_format_query(query)
+  page_size <- ab_page_size()
+  pages <- list()
+  got <- 0
+  off <- offset
+  repeat {
+    n <- min(page_size, count - got)
+    if (n <= 0) break
+    body <- ab_request(path, api_key, c(query, list(offset = off, count = n)))
+    recs <- body$result
+    if (is.null(recs) || NROW(recs) == 0) break
+    pages[[length(pages) + 1]] <- ab_as_chr_tibble(recs)
+    got <- got + NROW(recs)
+    off <- off + NROW(recs)
+
+    total <- suppressWarnings(as.numeric(body[["_pagination"]][["_total_number_of_results"]]))
+    if (length(total) == 1 && !is.na(total) && off >= total) break
+    if (NROW(recs) < n) break
+  }
+  if (length(pages) == 0) return(NULL)
+  ab_clean_cols(dplyr::bind_rows(pages))
+}
+
+#' TRUE for the values the API uses for "yes" (true, 1, yes)
+#' @noRd
+ab_as_flag <- function(x) {
+  tolower(trimws(as.character(x))) %in% c("true", "t", "1", "yes", "y")
 }
 
 #' Fetch a record by ID (species/{id} or genus/{id}) as a one-row tibble
