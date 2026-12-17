@@ -8,7 +8,7 @@ AlgaeBase_records_species(
   scientific_names,
   api_key = Sys.getenv("ALGAEBASE_API_KEY"),
   offset = 0,
-  count = 10000,
+  count = Inf,
   threshold = 1,
   add_taxo = TRUE,
   apply_filter = TRUE
@@ -20,9 +20,10 @@ AlgaeBase_records_species(
 \item{api_key}{AlgaeBase API key. Defaults to the environment variable
 \code{ALGAEBASE_API_KEY}.}
 
-\item{offset}{Pagination offset passed to the API (default 0).}
+\item{offset}{Index of the first record returned for each name (default 0).}
 
-\item{count}{Maximum number of records returned per name (default 10000).}
+\item{count}{Maximum number of records returned per name (default \code{Inf},
+i.e. all). Pages of 50 records are requested until this number is reached.}
 
 \item{threshold}{Maximum Levenshtein distance (number of edited characters)
 between the query and a returned name for the record to be kept.

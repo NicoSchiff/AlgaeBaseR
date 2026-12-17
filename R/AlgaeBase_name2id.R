@@ -39,8 +39,15 @@ AlgaeBase_name2id <- function(scientific_names,
       message("No AlgaeBase record for: ", raw)
       return(empty)
     }
-    recs <- ab_ensure_cols(recs, cols)
-    recs$scientificName <- ab_canonical(recs$scientificName)
+    recs <- ab_ensure_cols(recs, c(cols, "genus", "specificEpithet", "infraspecificEpithet_forma",
+                                   "infraspecificEpithet_subspecies", "infraspecificEpithet_variety"))
+    # Rebuild the name from its parts (no authorship), as AlgaeBase_records_species() does.
+    recs$scientificName <- if (endpoint == "genus") {
+      ifelse(is.na(recs$genus), ab_strip_authorship(recs$scientificName), recs$genus)
+    } else {
+      ab_build_name(recs$genus, recs$specificEpithet, recs$infraspecificEpithet_forma,
+                    recs$infraspecificEpithet_subspecies, recs$infraspecificEpithet_variety)
+    }
     recs <- recs[ab_is_similar(recs$scientificName, query, threshold) & !is.na(recs$scientificName), cols, drop = FALSE]
     if (nrow(recs) == 0) return(empty)
     dplyr::bind_cols(tibble::tibble(raw_name = rep(raw, nrow(recs))), recs)

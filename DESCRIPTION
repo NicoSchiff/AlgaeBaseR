@@ -1,7 +1,7 @@
 Package: AlgaeBaseR
 Type: Package
 Title: Query the AlgaeBase API and Correct Phytoplankton Names
-Version: 0.2.0
+Version: 0.3.0
 Authors@R:
     person("Nicolas", "(NicoSchiff)", role = c("aut", "cre"),
            email = "47921664+NicoSchiff@users.noreply.github.com")

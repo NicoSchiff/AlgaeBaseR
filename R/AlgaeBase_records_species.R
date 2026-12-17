@@ -12,8 +12,9 @@
 #' @param scientific_names Character vector of species names.
 #' @param api_key AlgaeBase API key. Defaults to the environment variable
 #'   `ALGAEBASE_API_KEY`.
-#' @param offset Pagination offset passed to the API (default 0).
-#' @param count Maximum number of records returned per name (default 10000).
+#' @param offset Index of the first record returned for each name (default 0).
+#' @param count Maximum number of records returned per name (default `Inf`,
+#'   i.e. all). Pages of 50 records are requested until this number is reached.
 #' @param threshold Maximum Levenshtein distance (number of edited characters)
 #'   between the query and a returned name for the record to be kept.
 #'   Distances are whole numbers, so `1` keeps names that differ by at most one
@@ -39,7 +40,7 @@
 AlgaeBase_records_species <- function(scientific_names,
                                       api_key = Sys.getenv("ALGAEBASE_API_KEY"),
                                       offset = 0,
-                                      count = 10000,
+                                      count = Inf,
                                       threshold = 1,
                                       add_taxo = TRUE,
                                       apply_filter = TRUE) {
@@ -51,7 +52,7 @@ AlgaeBase_records_species <- function(scientific_names,
   # 1. One request per name -----------------------------------------------------
   rows <- purrr::map2(scientific_names, canonical, function(raw, query) {
     recs <- if (is.na(query)) NULL else
-      ab_search("species", api_key, list(scientificname = query, offset = offset, count = count))
+      ab_search("species", api_key, list(scientificname = query), offset = offset, count = count)
     if (is.null(recs)) {
       message("No AlgaeBase species record for: ", raw)
       return(tibble::tibble(raw.name = raw, query.name = query, status = "Not Found"))
@@ -74,7 +75,8 @@ AlgaeBase_records_species <- function(scientific_names,
       subspecies = .data$infraspecificEpithet_subspecies,
       variety = .data$infraspecificEpithet_variety
     ),
-    need_taxo_update = .data$acceptedNameUsageID != .data$scientificNameID,
+    need_taxo_update = !is.na(.data$acceptedNameUsageID) &
+      .data$acceptedNameUsageID != .data$scientificNameID,
     acceptedNameUsage = ab_canonical(.data$acceptedNameUsagewithAuthorship),
     acceptedNameUsageAuthorship = trimws(ifelse(
       is.na(.data$acceptedNameUsage) |

@@ -8,7 +8,7 @@ AlgaeBase_records_creator(
   creator,
   api_key = Sys.getenv("ALGAEBASE_API_KEY"),
   offset = 0,
-  count = 1e+05
+  count = Inf
 )
 }
 \arguments{
@@ -18,9 +18,10 @@ AlgaeBase_records_creator(
 \item{api_key}{AlgaeBase API key. Defaults to the environment variable
 \code{ALGAEBASE_API_KEY}.}
 
-\item{offset}{Pagination offset passed to the API (default 0).}
+\item{offset}{Index of the first record returned (default 0).}
 
-\item{count}{Maximum number of records returned per creator (default 100000).}
+\item{count}{Maximum number of records returned per creator (default \code{Inf},
+i.e. all). Pages of 50 records are requested until this number is reached.}
 }
 \value{
 A tibble of species records, with a \code{creator.query} column holding
