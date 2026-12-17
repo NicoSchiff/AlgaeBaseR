@@ -11,7 +11,8 @@
 #'   `specificEpithet`, `scientificName`, `creator`, `modified`,
 #'   `namePublishedInYear`, `taxonRank`, `taxonomicStatus`,
 #'   `acceptedNameUsageID`, `isMarine`, `isFreshwater`, `isBrackish`,
-#'   `isTerrestrial`. A value can start with an operator:
+#'   `isTerrestrial` (case does not matter). A value can start with an
+#'   operator:
 #'
 #'   | Operator | Meaning |
 #'   |---|---|
@@ -22,7 +23,10 @@
 #'   | `[rn]` | range, e.g. `"[rn]1900,1950"` |
 #'   | `[in]` / `[ni]` | in / not in a comma-separated list |
 #'
-#'   A vector of several values is sent as `[in]`.
+#'   In December 2026 the API answered `[rn]` and `[in]` with an error (HTTP
+#'   500); combine `[ge]` and `[le]` on two calls instead. One criterion can
+#'   hold a vector of values: each value is searched in turn and the results
+#'   are bound together (logical OR).
 #' @param api_key AlgaeBase API key. Defaults to the environment variable
 #'   `ALGAEBASE_API_KEY`.
 #' @param offset Index of the first record returned (default 0).
@@ -34,12 +38,15 @@
 #'
 #' @examples
 #' \dontrun{
-#' # Species described by Hasle between 1960 and 1980
+#' # Species described by Hasle since 1960
 #' AlgaeBase_search(scientificNameAuthorship = "[cn]Hasle",
-#'                  namePublishedInYear = "[rn]1960,1980")
+#'                  namePublishedInYear = "[ge]1960")
 #'
 #' # Records modified since the 1st of January 2025
 #' AlgaeBase_search(modified = "[ge]2025-01-01", count = 200)
+#'
+#' # Several genera at once (one search per genus)
+#' AlgaeBase_search(genus = c("Phaeocystis", "Alexandrium"), taxonomicStatus = "C")
 #'
 #' # Genera whose name begins with "Pseudo"
 #' AlgaeBase_search("genus", genus = "[bw]Pseudo")
@@ -53,7 +60,27 @@ AlgaeBase_search <- function(endpoint = c("species", "genus"), ...,
   if (length(criteria) == 0) {
     stop("Give at least one search criterion, e.g. `genus = \"Chaetoceros\"`.", call. = FALSE)
   }
-  recs <- ab_search(endpoint, api_key, criteria, offset = offset, count = count)
+  if (is.null(names(criteria)) || any(!nzchar(names(criteria)))) {
+    stop("Every search criterion must be named, e.g. `genus = \"Chaetoceros\"`.", call. = FALSE)
+  }
+
+  # The API answers [in] with an error, so a vector is searched value by value.
+  multi <- names(criteria)[lengths(criteria) > 1]
+  if (length(multi) > 1) {
+    stop("Only one criterion can hold several values (here: ", paste(multi, collapse = ", "), ").",
+         call. = FALSE)
+  }
+  if (length(multi) == 1) {
+    pieces <- lapply(criteria[[multi]], function(v) {
+      one <- criteria
+      one[[multi]] <- v
+      ab_search(endpoint, api_key, one, offset = offset, count = count)
+    })
+    recs <- dplyr::bind_rows(pieces)
+    if (nrow(recs) == 0) recs <- NULL
+  } else {
+    recs <- ab_search(endpoint, api_key, criteria, offset = offset, count = count)
+  }
   if (is.null(recs)) {
     message("No AlgaeBase record matches these criteria.")
     return(tibble::tibble())

@@ -4,6 +4,12 @@
 #' points to that accepted name (the accepted name itself and its synonyms).
 #' Give either AlgaeBase IDs or scientific names.
 #'
+#' The AlgaeBase API cannot search on `acceptedNameUsageID`, so candidates are
+#' the species of the same genera and the species sharing the same specific
+#' epithet (which covers homotypic synonyms, i.e. recombinations). A
+#' heterotypic synonym with both another genus and another epithet can be
+#' missed.
+#'
 #' @param ids AlgaeBase species IDs (`scientificNameID`), e.g. from
 #'   [AlgaeBase_name2id()].
 #' @param names Scientific names; they are first converted to IDs with
@@ -50,9 +56,14 @@ AlgaeBase_synonyms <- function(ids = NULL, names = NULL,
     }
     accepted <- if ("acceptedNameUsageID" %in% names(rec)) rec$acceptedNameUsageID[1] else NA
     if (is.na(accepted) || !nzchar(accepted)) accepted <- id
-    recs <- ab_search("species", api_key, list(acceptedNameUsageID = paste0("[eq]", accepted)))
-    if (is.null(recs)) recs <- rec
+    acc_rec <- if (identical(as.character(accepted), as.character(id))) rec else
+      ab_get_by_id("species", accepted, api_key)
+    if (is.null(acc_rec)) acc_rec <- rec
+    recs <- ab_synonym_candidates(list(rec, acc_rec), api_key)
     recs <- ab_ensure_cols(recs, c("scientificNameID", "acceptedNameUsageID"))
+    recs <- recs[recs$scientificNameID %in% accepted |
+                   (!is.na(recs$acceptedNameUsageID) & recs$acceptedNameUsageID %in% accepted), , drop = FALSE]
+    if (nrow(recs) == 0) recs <- acc_rec
     dplyr::bind_cols(
       tibble::tibble(query = rep(query, nrow(recs)), query_ID = rep(id, nrow(recs)),
                      accepted_ID = rep(as.character(accepted), nrow(recs))),
@@ -61,7 +72,21 @@ AlgaeBase_synonyms <- function(ids = NULL, names = NULL,
   })
   out <- dplyr::bind_rows(rows)
   if (nrow(out) == 0) return(tibble::tibble())
-  out$is_accepted <- !is.na(out$scientificNameID) & out$scientificNameID == out$accepted_ID
+  out$is_accepted <- dplyr::coalesce(out$scientificNameID == out$accepted_ID, FALSE)
   out <- dplyr::select(out, "query", "query_ID", "accepted_ID", "is_accepted", dplyr::everything())
   ab_finalize(out)
+}
+
+#' Candidate synonyms: same genera and same specific epithets as the records
+#' @noRd
+ab_synonym_candidates <- function(records, api_key) {
+  get <- function(field) unique(stats::na.omit(unlist(lapply(records, function(r) r[[field]]))))
+  queries <- c(
+    lapply(get("genus"), function(g) list(genus = g)),
+    lapply(get("specificEpithet"), function(e) list(specificEpithet = e))
+  )
+  found <- lapply(queries, function(q) ab_search("species", api_key, q))
+  out <- dplyr::bind_rows(c(found, records))
+  out <- ab_ensure_cols(out, "scientificNameID")
+  out[!duplicated(out$scientificNameID), , drop = FALSE]
 }

@@ -5,8 +5,10 @@
 #' habitat.
 #'
 #' @param genus Character vector of genus names.
-#' @param accepted_only If `TRUE`, keep only the accepted names (records whose
-#'   `scientificNameID` equals their `acceptedNameUsageID`). Default `FALSE`.
+#' @param accepted_only If `TRUE`, keep only the currently accepted names
+#'   (records whose `scientificNameID` equals their `acceptedNameUsageID`;
+#'   preliminary and uncertain names have no `acceptedNameUsageID` and are
+#'   dropped). Default `FALSE`.
 #' @param marine,freshwater,brackish,terrestrial `NULL` (default) to ignore the
 #'   habitat, `TRUE` to keep only the species flagged for that habitat, `FALSE`
 #'   to drop them. Several filters are combined with AND.
@@ -45,7 +47,7 @@ AlgaeBase_genus_species <- function(genus,
   out <- dplyr::bind_rows(rows)
   if (nrow(out) == 0) return(tibble::tibble())
 
-  out$is_accepted <- !is.na(out$scientificNameID) & out$scientificNameID == out$acceptedNameUsageID
+  out$is_accepted <- dplyr::coalesce(out$scientificNameID == out$acceptedNameUsageID, FALSE)
   if (isTRUE(accepted_only)) out <- out[out$is_accepted, , drop = FALSE]
 
   filters <- list(isMarine = marine, isFreshwater = freshwater,

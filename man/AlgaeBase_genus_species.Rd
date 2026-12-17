@@ -17,8 +17,10 @@ AlgaeBase_genus_species(
 \arguments{
 \item{genus}{Character vector of genus names.}
 
-\item{accepted_only}{If \code{TRUE}, keep only the accepted names (records whose
-\code{scientificNameID} equals their \code{acceptedNameUsageID}). Default \code{FALSE}.}
+\item{accepted_only}{If \code{TRUE}, keep only the currently accepted names
+(records whose \code{scientificNameID} equals their \code{acceptedNameUsageID};
+preliminary and uncertain names have no \code{acceptedNameUsageID} and are
+dropped). Default \code{FALSE}.}
 
 \item{marine, freshwater, brackish, terrestrial}{\code{NULL} (default) to ignore the
 habitat, \code{TRUE} to keep only the species flagged for that habitat, \code{FALSE}

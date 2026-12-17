@@ -2,7 +2,7 @@ test_that("ab_query_value() formats operators and vectors", {
   expect_equal(ab_query_value("Chaetoceros"), "Chaetoceros")
   expect_equal(unclass(ab_query_value("[cn]M.D. Guiry")), "[cn]M.D.%20Guiry")
   expect_equal(unclass(ab_query_value("[BW]Pseudo")), "[bw]Pseudo")
-  expect_equal(unclass(ab_query_value(c("a b", "c"))), "[in]a%20b,c")
+  expect_error(ab_query_value(c("a", "b")), "one value per criterion")
   expect_equal(unclass(ab_query_value("[rn]1900, 1950")), "[rn]1900,1950")
   expect_equal(ab_query_value(TRUE), "true")
   expect_error(ab_query_value("[zz]x"), "Unknown AlgaeBase operator")
@@ -10,8 +10,8 @@ test_that("ab_query_value() formats operators and vectors", {
 })
 
 test_that("ab_format_query() drops the deprecated prefixes", {
-  q <- ab_format_query(list(`dwc:genus` = "A", `dcterms:creator` = "[bw]B"))
-  expect_equal(names(q), c("genus", "creator"))
+  q <- ab_format_query(list(`dwc:genus` = "A", `dcterms:creator` = "[bw]B", specificEpithet = "c"))
+  expect_equal(names(q), c("genus", "creator", "specificepithet"))
   expect_error(ab_format_query(list("A")), "must be named")
 })
 
@@ -56,6 +56,21 @@ test_that("ab_search() returns NULL when nothing matches", {
 
 test_that("AlgaeBase_search() needs a criterion", {
   expect_error(AlgaeBase_search(api_key = "k"), "at least one search criterion")
+  expect_error(AlgaeBase_search(genus = c("A", "B"), taxonomicStatus = c("C", "S"), api_key = "k"),
+               "Only one criterion")
+})
+
+test_that("AlgaeBase_search() searches a vector value by value", {
+  seen <- character()
+  testthat::local_mocked_bindings(
+    ab_request = function(path, api_key, query = list()) {
+      seen <<- c(seen, query$genus)
+      list(result = data.frame(`dwc:genus` = query$genus, check.names = FALSE))
+    }
+  )
+  out <- AlgaeBase_search(genus = c("A", "B"), api_key = "k")
+  expect_equal(out$genus, c("A", "B"))
+  expect_equal(seen, c("A", "B"))
 })
 
 test_that("AlgaeBase_genus_species() filters status and habitat", {
@@ -83,16 +98,33 @@ test_that("AlgaeBase_synonyms() follows the accepted name", {
   testthat::local_mocked_bindings(
     ab_request = function(path, api_key, query = list()) {
       if (path == "species/2") {
-        return(list(details = list(`dwc:scientificNameID` = 2, `dwc:acceptedNameUsageID` = 1)))
+        return(list(details = list(`dwc:scientificNameID` = 2, `dwc:acceptedNameUsageID` = 1,
+                                   `dwc:genus` = "Oldgenus", `dwc:specificEpithet` = "alba")))
       }
-      expect_equal(unclass(query$acceptedNameUsageID), "[eq]1")
-      list(result = data.frame(`dwc:scientificNameID` = c(1, 2, 5),
-                               `dwc:acceptedNameUsageID` = c(1, 1, 1), check.names = FALSE))
+      if (path == "species/1") {
+        return(list(details = list(`dwc:scientificNameID` = 1, `dwc:acceptedNameUsageID` = 1,
+                                   `dwc:genus` = "Newgenus", `dwc:specificEpithet` = "alba")))
+      }
+      # Candidates: 5 is a synonym of 1, 9 is unrelated
+      list(result = data.frame(`dwc:scientificNameID` = c(1, 2, 5, 9),
+                               `dwc:acceptedNameUsageID` = c(1, 1, 1, 9), check.names = FALSE))
     }
   )
   out <- AlgaeBase_synonyms(ids = 2, api_key = "k")
-  expect_equal(out$scientificNameID, c(1, 2, 5))
-  expect_equal(out$is_accepted, c(TRUE, FALSE, FALSE))
+  expect_equal(sort(out$scientificNameID), c(1, 2, 5))
+  expect_equal(out$is_accepted[out$scientificNameID == 1], TRUE)
   expect_equal(unique(out$accepted_ID), 1)
   expect_error(AlgaeBase_synonyms(api_key = "k"), "Give `ids` or `names`")
+})
+
+test_that("names without acceptedNameUsageID are not accepted", {
+  testthat::local_mocked_bindings(
+    ab_request = function(path, api_key, query = list()) {
+      list(result = data.frame(`dwc:genus` = "A", `dwc:scientificNameID` = c(1, 2),
+                               `dwc:acceptedNameUsageID` = c(1, NA), check.names = FALSE))
+    }
+  )
+  out <- AlgaeBase_genus_species("A", api_key = "k")
+  expect_equal(out$is_accepted, c(TRUE, FALSE))
+  expect_equal(nrow(AlgaeBase_genus_species("A", accepted_only = TRUE, api_key = "k")), 1)
 })

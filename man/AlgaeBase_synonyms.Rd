@@ -30,6 +30,13 @@ For each species, finds its accepted name, then every AlgaeBase name that
 points to that accepted name (the accepted name itself and its synonyms).
 Give either AlgaeBase IDs or scientific names.
 }
+\details{
+The AlgaeBase API cannot search on \code{acceptedNameUsageID}, so candidates are
+the species of the same genera and the species sharing the same specific
+epithet (which covers homotypic synonyms, i.e. recombinations). A
+heterotypic synonym with both another genus and another epithet can be
+missed.
+}
 \examples{
 \dontrun{
 AlgaeBase_synonyms(names = "Phaeocystis pouchetii")

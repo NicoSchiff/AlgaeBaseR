@@ -75,7 +75,8 @@ AlgaeBase_records_species <- function(scientific_names,
       subspecies = .data$infraspecificEpithet_subspecies,
       variety = .data$infraspecificEpithet_variety
     ),
-    need_taxo_update = .data$acceptedNameUsageID != .data$scientificNameID,
+    need_taxo_update = !is.na(.data$acceptedNameUsageID) &
+      .data$acceptedNameUsageID != .data$scientificNameID,
     acceptedNameUsage = ab_canonical(.data$acceptedNameUsagewithAuthorship),
     acceptedNameUsageAuthorship = trimws(ifelse(
       is.na(.data$acceptedNameUsage) |

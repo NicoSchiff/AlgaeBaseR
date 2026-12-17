@@ -82,7 +82,6 @@ ab_page_size <- function() {
 #'
 #' - `"[op]value"` keeps the operator unescaped and escapes the value
 #'   (e.g. `"[cn]Guiry"`, `"[in]a,b"`, `"[rn]1900,1950"`);
-#' - a vector of several values becomes `"[in]a,b,c"`;
 #' - logicals become `"true"` / `"false"`;
 #' - any other value is escaped by httr2.
 #' @noRd
@@ -94,7 +93,10 @@ ab_query_value <- function(x) {
     stop("Query values cannot be empty or NA.", call. = FALSE)
   }
   esc_list <- function(v) paste(vapply(v, curl::curl_escape, character(1)), collapse = ",")
-  if (length(x) > 1) return(I(paste0("[in]", esc_list(x))))
+  if (length(x) > 1) {
+    stop("Give one value per criterion (AlgaeBase_search() accepts a vector for one criterion).",
+         call. = FALSE)
+  }
 
   m <- regmatches(x, regexec("^\\[([A-Za-z]{2})\\](.*)$", x))[[1]]
   if (length(m) == 0) return(x)
@@ -109,15 +111,16 @@ ab_query_value <- function(x) {
 
 ab_operators <- c("cn", "nc", "bw", "ew", "eq", "ne", "lt", "gt", "le", "ge", "rn", "in", "ni")
 
-#' Format a whole query: drop the deprecated `dwc:`/`dcterms:` prefixes and
-#' format each value
+#' Format a whole query: drop the deprecated `dwc:`/`dcterms:` prefixes,
+#' lowercase the field names and format each value
 #' @noRd
 ab_format_query <- function(query) {
   if (length(query) == 0) return(list())
   if (is.null(names(query)) || any(!nzchar(names(query)))) {
     stop("Every search criterion must be named, e.g. `genus = \"Chaetoceros\"`.", call. = FALSE)
   }
-  names(query) <- sub("^(dwc|dcterms):", "", names(query))
+  # The API only recognises lowercase field names (e.g. specificepithet).
+  names(query) <- tolower(sub("^(dwc|dcterms):", "", names(query)))
   lapply(query, ab_query_value)
 }
 
@@ -140,7 +143,7 @@ ab_search <- function(path, api_key, query = list(), offset = 0, count = Inf) {
     n <- min(page_size, count - got)
     if (n <= 0) break
     body <- ab_request(path, api_key, c(query, list(offset = off, count = n)))
-    recs <- body$result
+    recs <- if (is.list(body)) body$result else NULL
     if (is.null(recs) || NROW(recs) == 0) break
     pages[[length(pages) + 1]] <- ab_as_chr_tibble(recs)
     got <- got + NROW(recs)
@@ -248,9 +251,26 @@ ab_canonical <- function(x) {
   if (!is.null(parsed) && all(c("scientificname", "canonicalnamewithmarker") %in% names(parsed))) {
     canon <- parsed$canonicalnamewithmarker[match(u, parsed$scientificname)]
   }
-  canon <- ifelse(is.na(canon) | !nzchar(canon), u, canon)
+  canon <- ifelse(is.na(canon) | !nzchar(canon), ab_strip_authorship(u), canon)
   out[ok] <- canon[match(cleaned[ok], u)]
   out
+}
+
+#' Offline fallback: drop the authorship and year of scientific names
+#'
+#' Keeps the genus, then the following lowercase words (epithets) and rank
+#' markers (var., f., subsp.); stops at the first other word, e.g. "(Hariot)"
+#' or "Lagerheim".
+#' @noRd
+ab_strip_authorship <- function(x) {
+  vapply(strsplit(trimws(x), "\\s+"), function(w) {
+    if (length(w) <= 1) return(paste(w, collapse = ""))
+    keep <- w[1]
+    for (word in w[-1]) {
+      if (grepl("^[a-z][a-z-]*\\.?$", word)) keep <- c(keep, word) else break
+    }
+    paste(keep, collapse = " ")
+  }, character(1), USE.NAMES = FALSE)
 }
 
 #' Rebuild a scientific name from its parts (genus, epithet, infraspecific rank)

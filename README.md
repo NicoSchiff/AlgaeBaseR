@@ -45,7 +45,7 @@ Every function reads `ALGAEBASE_API_KEY` by default; you can also pass
 | `AlgaeBase_records_IDs()` | Species records for a vector of AlgaeBase IDs |
 | `AlgaeBase_name2id()` | AlgaeBase `scientificNameID` / `acceptedNameUsageID` of genus or species names |
 | `AlgaeBase_records_creator()` | Species records entered by a given creator |
-| `AlgaeBase_search()` | Search species or genera on any field, with the API operators (`[cn]`, `[rn]`, `[in]`...) |
+| `AlgaeBase_search()` | Search species or genera on any field, with the API operators (`[cn]`, `[bw]`, `[ge]`...) |
 | `AlgaeBase_genus_species()` | Every species of a genus, filtered by status and habitat |
 | `AlgaeBase_synonyms()` | Accepted name and all synonyms of a species |
 | `download_nordic_microalgae()` | Nordic Microalgae checklist (SMHI) |
@@ -102,10 +102,12 @@ AlgaeBase_genus_species("Chaetoceros", accepted_only = TRUE, marine = TRUE)
 AlgaeBase_synonyms(names = "Phaeocystis pouchetii")
 
 # Any field, with operators: [eq] [ne] [cn] [nc] [bw] [ew] [lt] [gt] [le] [ge]
-# [rn] (range "a,b") [in] / [ni] (list "a,b,c"); a vector is sent as [in]
+# ([rn] and [in] are documented by AlgaeBase but currently answer an error).
+# One criterion can hold a vector: one search per value.
 AlgaeBase_search(scientificNameAuthorship = "[cn]Hasle",
-                 namePublishedInYear = "[rn]1960,1980")
-AlgaeBase_search(modified = "[ge]2025-01-01", count = 200)
+                 namePublishedInYear = "[ge]1960")
+AlgaeBase_search(genus = "Chaetoceros", modified = "[ge]2025-01-01")
+AlgaeBase_search(genus = c("Phaeocystis", "Alexandrium"), taxonomicStatus = "C")
 AlgaeBase_search("genus", genus = "[bw]Pseudo")
 ```
 

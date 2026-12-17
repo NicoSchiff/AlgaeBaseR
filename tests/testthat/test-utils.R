@@ -46,3 +46,11 @@ test_that("ab_blank_to_na() only touches character columns", {
   expect_equal(out$a, c(NA, "x"))
   expect_equal(out$b, 1:2)
 })
+
+test_that("ab_strip_authorship() keeps the name and drops the authority", {
+  expect_equal(
+    ab_strip_authorship(c("Phaeocystis pouchetii (Hariot) Lagerheim", "Ceratium tripos var. atlanticum Ostenfeld",
+                          "Phaeocystis Lagerheim, 1893", "Chaetoceros")),
+    c("Phaeocystis pouchetii", "Ceratium tripos var. atlanticum", "Phaeocystis", "Chaetoceros")
+  )
+})

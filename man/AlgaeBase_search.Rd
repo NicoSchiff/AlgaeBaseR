@@ -20,7 +20,8 @@ the AlgaeBase API, without the \verb{dwc:}/\verb{dcterms:} prefixes, e.g. \code{
 \code{specificEpithet}, \code{scientificName}, \code{creator}, \code{modified},
 \code{namePublishedInYear}, \code{taxonRank}, \code{taxonomicStatus},
 \code{acceptedNameUsageID}, \code{isMarine}, \code{isFreshwater}, \code{isBrackish},
-\code{isTerrestrial}. A value can start with an operator:\tabular{ll}{
+\code{isTerrestrial} (case does not matter). A value can start with an
+operator:\tabular{ll}{
    Operator \tab Meaning \cr
    \verb{[eq]} / \verb{[ne]} \tab equal / not equal \cr
    \verb{[cn]} / \verb{[nc]} \tab contains / does not contain \cr
@@ -31,7 +32,10 @@ the AlgaeBase API, without the \verb{dwc:}/\verb{dcterms:} prefixes, e.g. \code{
 }
 
 
-A vector of several values is sent as \verb{[in]}.}
+In December 2026 the API answered \verb{[rn]} and \verb{[in]} with an error (HTTP
+500); combine \verb{[ge]} and \verb{[le]} on two calls instead. One criterion can
+hold a vector of values: each value is searched in turn and the results
+are bound together (logical OR).}
 
 \item{api_key}{AlgaeBase API key. Defaults to the environment variable
 \code{ALGAEBASE_API_KEY}.}
@@ -52,12 +56,15 @@ records per request).
 }
 \examples{
 \dontrun{
-# Species described by Hasle between 1960 and 1980
+# Species described by Hasle since 1960
 AlgaeBase_search(scientificNameAuthorship = "[cn]Hasle",
-                 namePublishedInYear = "[rn]1960,1980")
+                 namePublishedInYear = "[ge]1960")
 
 # Records modified since the 1st of January 2025
 AlgaeBase_search(modified = "[ge]2025-01-01", count = 200)
+
+# Several genera at once (one search per genus)
+AlgaeBase_search(genus = c("Phaeocystis", "Alexandrium"), taxonomicStatus = "C")
 
 # Genera whose name begins with "Pseudo"
 AlgaeBase_search("genus", genus = "[bw]Pseudo")
